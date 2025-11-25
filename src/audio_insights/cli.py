@@ -22,7 +22,7 @@ console = Console()
 def cli():
     """Audio Insights - Transcribe and analyze audio files using AI.
 
-    Transcribe audio files with OpenAI Whisper and optionally analyze them with Claude.
+    Transcribe audio files with OpenAI Whisper and optionally analyze them with OpenAI GPT models.
     """
     pass
 
@@ -51,7 +51,7 @@ def cli():
     "--analyze",
     "-a",
     is_flag=True,
-    help="Analyze the transcript with Claude (requires ANTHROPIC_API_KEY).",
+    help="Analyze the transcript with OpenAI GPT.",
 )
 @click.option(
     "--prompt",
@@ -93,18 +93,6 @@ def transcribe(
         # Validate OpenAI API key
         config.validate_openai_key()
 
-        # If analyze is requested, validate Anthropic API key
-        if analyze:
-            if not config.is_claude_available():
-                console.print(
-                    "[yellow]Warning:[/yellow] --analyze flag requires ANTHROPIC_API_KEY. "
-                    "Continuing with transcription only.",
-                    style="yellow",
-                )
-                analyze = False
-            else:
-                config.validate_anthropic_key()
-
         # If prompt is provided without analyze flag, warn user
         if prompt and not analyze:
             console.print(
@@ -140,17 +128,31 @@ def transcribe(
             if result.language:
                 console.print(f"[dim]Detected language: {result.language}[/dim]")
 
-        # Store the final output (transcript or analysis)
-        final_output = result.text
+        # Create output directories
+        transcriptions_dir = Path("transcriptions")
+        analysis_dir = Path("analysis")
+        transcriptions_dir.mkdir(exist_ok=True)
+        analysis_dir.mkdir(exist_ok=True)
 
-        # Analyze with Claude if requested
+        # Generate base filename from input file
+        input_file = Path(file_path)
+        base_name = input_file.stem  # filename without extension
+
+        # Save transcription to file
+        transcript_file = transcriptions_dir / f"{base_name}.txt"
+        transcript_file.write_text(result.text)
+
+        if verbose:
+            console.print(f"[green]✓[/green] Transcription saved to {transcript_file}")
+
+        # Analyze with OpenAI if requested
         if analyze:
             analysis_start = time.time()
 
             if verbose:
-                console.print("[cyan]Analyzing transcript with Claude...[/cyan]")
+                console.print("[cyan]Analyzing transcript with OpenAI...[/cyan]")
 
-            analyzer = Analyzer(api_key=config.anthropic_api_key)
+            analyzer = Analyzer(api_key=config.openai_api_key)
 
             with Progress(
                 SpinnerColumn(),
@@ -158,8 +160,8 @@ def transcribe(
                 console=console,
                 transient=True,
             ) as progress:
-                progress.add_task(description="Analyzing with Claude...", total=None)
-                analysis = analyzer.analyze(
+                progress.add_task(description="Analyzing with OpenAI...", total=None)
+                analysis_result = analyzer.analyze(
                     transcript=result.text,
                     prompt=prompt,
                 )
@@ -169,23 +171,37 @@ def transcribe(
             if verbose:
                 console.print(f"[green]✓[/green] Analysis completed in {analysis_time:.1f}s")
 
-            # Combine transcript and analysis for output
-            final_output = f"## Transcript\n\n{result.text}\n\n## Analysis\n\n{analysis}"
+            # Save analysis to file
+            analysis_file = analysis_dir / f"{base_name}_analysis.txt"
+            analysis_content = f"## Transcript\n\n{result.text}\n\n## Analysis\n\n{analysis_result}"
+            analysis_file.write_text(analysis_content)
 
-        # Handle output
+            if verbose:
+                console.print(f"[green]✓[/green] Analysis saved to {analysis_file}")
+
+        # Handle custom output if specified
         if output:
-            # Save to file
+            # Save to custom file location
             output_path = Path(output)
-            output_path.write_text(final_output)
-            console.print(f"[green]✓[/green] Saved to {output}")
-        else:
-            # Print to stdout
-            console.print("\n" + final_output + "\n")
+            if analyze:
+                output_path.write_text(analysis_content)
+            else:
+                output_path.write_text(result.text)
+            console.print(f"[green]✓[/green] Also saved to {output}")
+
+        # Print summary to stdout
+        if not verbose:
+            console.print(f"\n[green]✓[/green] Transcription saved to {transcript_file}")
+            if analyze:
+                console.print(f"[green]✓[/green] Analysis saved to {analysis_file}")
 
         # Copy to clipboard if requested
         if copy:
             try:
-                pyperclip.copy(final_output)
+                if analyze:
+                    pyperclip.copy(analysis_content)
+                else:
+                    pyperclip.copy(result.text)
                 console.print("[green]✓[/green] Copied to clipboard")
             except Exception as e:
                 console.print(f"[yellow]Warning:[/yellow] Could not copy to clipboard: {e}")

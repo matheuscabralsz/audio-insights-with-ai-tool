@@ -1,11 +1,11 @@
 # Audio Insights
 
-A powerful CLI tool for transcribing audio files using OpenAI's Whisper API and optionally analyzing transcripts with Claude AI.
+A powerful CLI tool for transcribing audio files using OpenAI's Whisper API and optionally analyzing transcripts with OpenAI's GPT models.
 
 ## Features
 
 - **Fast Transcription**: Transcribe audio files using OpenAI's Whisper API
-- **AI Analysis**: Optionally analyze transcripts with Claude for summaries, insights, and action items
+- **AI Analysis**: Optionally analyze transcripts with OpenAI GPT models for summaries, insights, and action items
 - **Multiple Output Options**: Print to stdout, save to file, or copy to clipboard
 - **Language Support**: Hint language for better transcription accuracy
 - **Rich CLI Experience**: Beautiful progress indicators and error messages
@@ -20,8 +20,7 @@ mp3, mp4, mpeg, mpga, m4a, wav, webm
 ### Prerequisites
 
 - Python 3.10 or higher
-- OpenAI API key (required)
-- Anthropic API key (optional, for Claude analysis)
+- OpenAI API key (required for both transcription and analysis)
 
 ### Install from source
 
@@ -40,30 +39,33 @@ pip install -e .
    cp .env.example .env
    ```
 
-2. Edit `.env` and add your API keys:
+2. Edit `.env` and add your API key:
    ```bash
    OPENAI_API_KEY=sk-proj-...
-   ANTHROPIC_API_KEY=sk-ant-...  # Optional
    ```
 
-Get your API keys:
-- OpenAI: https://platform.openai.com/api-keys
-- Anthropic: https://console.anthropic.com/settings/keys
+Get your API key at: https://platform.openai.com/api-keys
 
 ## Usage
 
 ### Basic Transcription
 
-Transcribe an audio file and print to stdout:
+Transcribe an audio file (automatically saved to `transcriptions/` folder):
 
 ```bash
 audio-insights transcribe meeting.mp3
 ```
 
-### Save to File
+This will:
+- Transcribe the audio using OpenAI Whisper
+- Save the transcript to `transcriptions/meeting.txt`
+
+### Save to Custom Location
+
+You can also save to a custom file location using `--output`:
 
 ```bash
-audio-insights transcribe meeting.mp3 --output transcript.txt
+audio-insights transcribe meeting.mp3 --output my-custom-location/transcript.txt
 ```
 
 ### Copy to Clipboard
@@ -82,13 +84,17 @@ audio-insights transcribe meeting.mp3 --language pt
 
 Language codes: `en` (English), `pt` (Portuguese), `es` (Spanish), `fr` (French), etc.
 
-### Claude Analysis
+### AI Analysis
 
-Analyze the transcript with AI:
+Analyze the transcript with OpenAI GPT (automatically saved to `analysis/` folder):
 
 ```bash
 audio-insights transcribe meeting.mp3 --analyze
 ```
+
+This will:
+- Transcribe the audio and save to `transcriptions/meeting.txt`
+- Analyze the transcript and save to `analysis/meeting_analysis.txt`
 
 The default analysis provides:
 1. Brief summary (2-3 sentences)
@@ -134,14 +140,18 @@ audio-insights transcribe meeting.mp3 \
 audio-insights transcribe [OPTIONS] FILE_PATH
 
 Options:
-  -o, --output PATH    Save transcript to file
+  -o, --output PATH    Save to additional custom file location
   -c, --copy           Copy result to clipboard
   -l, --language CODE  Language code for better accuracy
-  -a, --analyze        Analyze transcript with Claude
+  -a, --analyze        Analyze transcript with OpenAI GPT
   -p, --prompt TEXT    Custom analysis prompt
   -t, --timestamps     Include word-level timestamps
   -v, --verbose        Show detailed progress
   --help               Show help message
+
+Output:
+  - Transcripts are automatically saved to: transcriptions/<filename>.txt
+  - Analyses are automatically saved to: analysis/<filename>_analysis.txt
 ```
 
 ## Examples
@@ -238,10 +248,6 @@ Make sure you have a `.env` file with your API key, or export it in your shell:
 ```bash
 export OPENAI_API_KEY=sk-proj-...
 ```
-
-### "Claude analysis is not available"
-
-You need to set `ANTHROPIC_API_KEY` in your `.env` file to use the `--analyze` feature.
 
 ### "Could not copy to clipboard"
 
